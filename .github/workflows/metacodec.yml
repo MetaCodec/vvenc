@@ -1,0 +1,54 @@
+name: MetaCodec VVenC
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upstream-watch:
+    if: github.repository == 'MetaCodec/vvenc' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Compare upstream with the tracked branch
+        run: |
+          current=$(gh api repos/MetaCodec/vvenc/branches/upstream --jq .commit.sha)
+          latest=$(gh api repos/fraunhoferhhi/vvenc/branches/master --jq .commit.sha)
+          release=$(gh api repos/fraunhoferhhi/vvenc/releases/latest --jq .tag_name)
+          {
+            echo '### VVenC upstream status'
+            echo "- Tracked branch: \`$current\`"
+            echo "- Upstream master: \`$latest\`"
+            echo "- Latest stable release: \`$release\`"
+            if [ "$current" = "$latest" ]; then
+              echo '- Upstream tracking branch is current.'
+            else
+              echo '- Upstream moved. See metacodec/README.md for synchronization.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  smoke:
+    if: github.repository == 'MetaCodec/vvenc' && github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Build encoder and pinned decoder
+        run: |
+          cmake -S . -B build/enc -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DVVENC_ENABLE_WERROR=OFF -DVVENC_ENABLE_THIRDPARTY_JSON=OFF
+          cmake --build build/enc --target vvencapp --parallel 4
+          git clone --depth 1 --branch v3.3.0 https://github.com/fraunhoferhhi/vvdec.git build/vvdec
+          test "$(git -C build/vvdec rev-parse HEAD)" = fa9cc9ddea5fa714641cc24b5904b69512f7e218
+          cmake -S build/vvdec -B build/dec -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DVVDEC_ENABLE_WERROR=OFF
+          cmake --build build/dec --target vvdecapp --parallel 4
+      - name: Encode and verify reconstruction hashes
+        run: bash metacodec/smoke.sh bin/release-static/vvencapp build/vvdec/bin/release-static/vvdecapp
