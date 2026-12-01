@@ -1,5 +1,7 @@
 # VVenC
 
+**MetaCodec fork.** The `main` branch uses the stable VVenC `v1.14.0` baseline. The `upstream` branch copies Fraunhofer HHI's development branch at the last sync. GitHub's ahead/behind banner for `main` compares the stable baseline and MetaCodec commits with upstream development. [MetaCodec maintenance guide](metacodec/README.md) · [Upstream tracking status](https://github.com/MetaCodec/vvenc/compare/upstream...fraunhoferhhi:vvenc:master)
+
 ![VVenC Logo](https://github.com/fraunhoferhhi/vvenc/wiki/img/VVenC_RGB_small.png)
 
 VVenC, the Fraunhofer Versatile Video Encoder, is a fast and efficient software H.266/VVC encoder implementation with the following main features:
